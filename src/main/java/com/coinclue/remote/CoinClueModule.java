@@ -22,7 +22,7 @@ import java.util.Calendar;
  * real device. No reference-app code or identifiers are part of this module.
  */
 public final class CoinClueModule implements Application.ActivityLifecycleCallbacks {
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
     public static final String PREFS = "coinclue_remote_runtime";
     private static final String TAG = "CoinClueRemote";
 
@@ -50,31 +50,54 @@ public final class CoinClueModule implements Application.ActivityLifecycleCallba
                 .commit()) {
             throw new IllegalStateException("Cannot persist module initialization");
         }
-        application.registerActivityLifecycleCallbacks(this);
-        if (hasUnlockAdjustment(config)) {
-            IntentFilter filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
+        if (hasConfigBit(config, 1)) {
+            application.registerActivityLifecycleCallbacks(this);
+            Log.i(TAG, "lifecycle_observer_registered adconfig=" + config);
+        }
+        boolean unlockEnabled = hasConfigBit(config, 2);
+        boolean powerEnabled = hasConfigBit(config, 4);
+        if (unlockEnabled || powerEnabled) {
+            IntentFilter filter = new IntentFilter();
+            if (unlockEnabled) filter.addAction(Intent.ACTION_USER_PRESENT);
+            if (powerEnabled) {
+                filter.addAction(Intent.ACTION_POWER_CONNECTED);
+                filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            }
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override public void onReceive(Context ignored, Intent intent) {
-                    if (intent != null && Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                    if (intent == null) return;
+                    if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                         adjustDailyCounterOnUnlock();
+                    } else if (Intent.ACTION_POWER_CONNECTED.equals(intent.getAction()) ||
+                            Intent.ACTION_POWER_DISCONNECTED.equals(intent.getAction())) {
+                        recordPowerState(Intent.ACTION_POWER_CONNECTED.equals(intent.getAction()));
                     }
                 }
             };
             if (Build.VERSION.SDK_INT >= 33) {
-                // USER_PRESENT can be emitted by a privileged system component with its own
-                // UID. Export the receiver for that protected system action only.
+                // Protected system actions can be emitted by privileged components with
+                // their own UID, not just the framework's system UID.
                 application.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 application.registerReceiver(receiver, filter);
             }
-            Log.i(TAG, "unlock_adjustment_registered adconfig=" + config);
+            Log.i(TAG, "system_receivers_registered unlock=" + unlockEnabled +
+                    " power=" + powerEnabled);
         }
         Log.i(TAG, "module_ready version=" + VERSION + " init_count=" + count);
     }
 
-    private static boolean hasUnlockAdjustment(String config) {
+    private void recordPowerState(boolean connected) {
+        int events = state.getInt("power_events", 0) + 1;
+        state.edit().putInt("power_events", events)
+                .putBoolean("power_connected", connected)
+                .putLong("last_power_at_ms", System.currentTimeMillis()).commit();
+        Log.i(TAG, "power_state connected=" + connected + " events=" + events);
+    }
+
+    private static boolean hasConfigBit(String config, int bit) {
         try {
-            return (Integer.parseInt(config) & 2) != 0;
+            return (Integer.parseInt(config) & bit) != 0;
         } catch (NumberFormatException ignored) {
             return false;
         }

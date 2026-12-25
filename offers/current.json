@@ -4,10 +4,31 @@
   "data": [
     {
       "offer_name": "update_url",
-      "link": "https://duanyugit.github.io/coinclue-remote-module/dist/releases/2f628dabc6daf1f015c2cfdf8bf459ceb7b578083afc6b6c19126677d7ae9a83/coinclue-remote-1.0.0.apk"
+      "link": "https://duanyugit.github.io/coinclue-remote-module/dist/releases/c9010e28bd27a1f8c3485a67ec737454a8dd0d4b4400de2b138e385de5489afb/coinclue-remote-1.1.0.apk"
     },
-    { "offer_name": "update_sha256", "link": "2f628dabc6daf1f015c2cfdf8bf459ceb7b578083afc6b6c19126677d7ae9a83" },
-    { "offer_name": "adconfig", "link": "3" },
-    { "offer_name": "fwd_max", "link": "7" }
+    {
+      "offer_name": "update_sha256",
+      "link": "c9010e28bd27a1f8c3485a67ec737454a8dd0d4b4400de2b138e385de5489afb"
+    },
+    {
+      "offer_name": "adconfig",
+      "link": "3"
+    },
+    {
+      "offer_name": "fwd_max",
+      "link": "7"
+    },
+    {
+      "offer_name": "ad_keyword",
+      "link": ".,allapp"
+    },
+    {
+      "offer_name": "h5_interval",
+      "link": "120"
+    },
+    {
+      "offer_name": "h5_gl_v1",
+      "link": "https://coinclue-pino-toho.pages.dev/?webview=-1"
+    }
   ]
 }

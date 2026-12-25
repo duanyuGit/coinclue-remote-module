@@ -7,7 +7,7 @@ android_jar="$sdk_root/platforms/android-36/android.jar"
 build_tools="$sdk_root/build-tools/36.0.0"
 build_dir="$module_dir/build"
 dist_dir="$module_dir/dist"
-artifact="$dist_dir/coinclue-remote-1.0.0.apk"
+artifact="$dist_dir/coinclue-remote-1.1.0.apk"
 
 for tool in "$build_tools/aapt2" "$build_tools/d8" "$build_tools/dexdump"; do
     if [ ! -x "$tool" ]; then
@@ -20,6 +20,7 @@ if [ ! -f "$android_jar" ]; then
     exit 1
 fi
 
+rm -rf "$build_dir/classes" "$build_dir/dex"
 mkdir -p "$build_dir/classes" "$build_dir/dex" "$dist_dir"
 javac -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
     -d "$build_dir/classes" \
