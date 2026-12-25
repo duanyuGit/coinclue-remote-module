@@ -13,9 +13,9 @@ directory (or `./remote-module/build.sh` from the host project root):
 ```
 
 The script uses Android platform 36 and build-tools 36.0.0, and writes
-`dist/coinclue-remote-1.0.0.apk`. Publish that file at a version-fixed HTTPS
-GitHub URL. Record its SHA-256 before setting the offer. Do not use a GitHub branch-head URL as
-the identity of an artifact after publication. The build script passes every compiled class to
+`dist/coinclue-remote-1.0.0.apk`. Publish the source and APK in Git history, and place a copy at
+a GitHub Pages path containing the APK SHA-256. The offer supplies the same `update_sha256` for
+the host to check before loading. The build script passes every compiled class to
 D8 and checks that the resulting DEX contains both the public entry and its broadcast receiver.
 Two builds with the same inputs should produce an identical SHA-256.
 
