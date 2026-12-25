@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+module_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+sdk_root=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}
+android_jar="$sdk_root/platforms/android-36/android.jar"
+build_tools="$sdk_root/build-tools/36.0.0"
+build_dir="$module_dir/build"
+dist_dir="$module_dir/dist"
+artifact="$dist_dir/coinclue-remote-1.0.0.apk"
+
+for tool in "$build_tools/aapt2" "$build_tools/d8"; do
+    if [ ! -x "$tool" ]; then
+        printf 'Missing Android build tool: %s\n' "$tool" >&2
+        exit 1
+    fi
+done
+if [ ! -f "$android_jar" ]; then
+    printf 'Missing platform library: %s\n' "$android_jar" >&2
+    exit 1
+fi
+
+mkdir -p "$build_dir/classes" "$build_dir/dex" "$dist_dir"
+javac -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
+    -d "$build_dir/classes" \
+    "$module_dir/src/main/java/com/coinclue/remote/CoinClueModule.java"
+"$build_tools/d8" --min-api 26 --lib "$android_jar" --output "$build_dir/dex" \
+    "$build_dir/classes/com/coinclue/remote/CoinClueModule.class"
+touch -t 198001010000 "$build_dir/dex/classes.dex"
+"$build_tools/aapt2" link -I "$android_jar" \
+    --manifest "$module_dir/src/main/AndroidManifest.xml" \
+    -o "$build_dir/unsigned.apk"
+cp "$build_dir/unsigned.apk" "$artifact"
+(
+    cd "$build_dir/dex"
+    zip -q -X "$artifact" classes.dex
+)
+"$build_tools/aapt2" dump badging "$artifact" >/dev/null
+unzip -tq "$artifact" >/dev/null
+if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$artifact"
+else
+    sha256sum "$artifact"
+fi

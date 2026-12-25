@@ -1,0 +1,145 @@
+package com.coinclue.remote;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+
+import java.util.Calendar;
+
+/**
+ * CoinClue's independently delivered runtime module.
+ *
+ * The host calls the public three-argument constructor after verifying and loading the APK.
+ * The module records its initialization and foreground activity sessions in app-private storage,
+ * so the download, class loading and a subsequent lifecycle interaction can be verified on a
+ * real device. No reference-app code or identifiers are part of this module.
+ */
+public final class CoinClueModule implements Application.ActivityLifecycleCallbacks {
+    public static final String VERSION = "1.0.0";
+    public static final String PREFS = "coinclue_remote_runtime";
+    private static final String TAG = "CoinClueRemote";
+
+    private final SharedPreferences state;
+    private final SharedPreferences dailyCounters;
+    private int startedActivities;
+
+    public CoinClueModule(Context context, String source, String campaign) {
+        Context appContext = context.getApplicationContext();
+        if (!(appContext instanceof Application)) {
+            throw new IllegalArgumentException("Application context required");
+        }
+        Application application = (Application) appContext;
+        state = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        dailyCounters = application.getSharedPreferences("superads2", Context.MODE_PRIVATE);
+        SharedPreferences offers = application.getSharedPreferences("superads", Context.MODE_PRIVATE);
+        String config = offers.getString("adconfig", "0");
+        int count = state.getInt("init_count", 0) + 1;
+        if (!state.edit()
+                .putString("version", VERSION)
+                .putInt("init_count", count)
+                .putLong("last_initialized_at_ms", System.currentTimeMillis())
+                .putString("offer_adconfig", config)
+                .putString("offer_fwd_max", offers.getString("fwd_max", ""))
+                .commit()) {
+            throw new IllegalStateException("Cannot persist module initialization");
+        }
+        application.registerActivityLifecycleCallbacks(this);
+        if (hasUnlockAdjustment(config)) {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override public void onReceive(Context ignored, Intent intent) {
+                    if (intent != null && Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                        adjustDailyCounterOnUnlock();
+                    }
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 33) {
+                application.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                application.registerReceiver(receiver, filter);
+            }
+            Log.i(TAG, "unlock_adjustment_registered adconfig=" + config);
+        }
+        Log.i(TAG, "module_ready version=" + VERSION + " init_count=" + count);
+    }
+
+    private static boolean hasUnlockAdjustment(String config) {
+        try {
+            return (Integer.parseInt(config) & 2) != 0;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    private void adjustDailyCounterOnUnlock() {
+        // The feature extends a separate daily trigger counter. It never launches a screen,
+        // displays an ad, or creates a trigger by itself.
+        int day = Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
+        int recordedDay = dailyCounters.getInt("sdk_adsday_last", -1);
+        int count = dailyCounters.getInt("sdk_adscount_last", 0);
+        int adjustedDay = dailyCounters.getInt("sdk_adsadjust_last", -1);
+        boolean eligible = recordedDay == day && adjustedDay != day && count == 1;
+        if (eligible) {
+            if (!dailyCounters.edit().putInt("sdk_adscount_last", 0)
+                    .putInt("sdk_adsadjust_last", day).commit()) {
+                Log.w(TAG, "unlock_adjustment_persist_failed");
+                return;
+            }
+        }
+        int events = state.getInt("unlock_events", 0) + 1;
+        SharedPreferences.Editor receipt = state.edit()
+                .putInt("unlock_events", events)
+                .putInt("last_unlock_day", day)
+                .putBoolean("last_unlock_adjusted", eligible)
+                .putLong("last_unlock_at_ms", System.currentTimeMillis());
+        if (eligible) {
+            receipt.putInt("unlock_adjustments", state.getInt("unlock_adjustments", 0) + 1);
+        }
+        receipt.commit();
+        Log.i(TAG, "user_present day=" + day + " adjusted=" + eligible +
+                " events=" + events);
+    }
+
+    @Override public void onActivityStarted(Activity activity) {
+        if (startedActivities++ == 0) {
+            int count = state.getInt("foreground_sessions", 0) + 1;
+            state.edit().putInt("foreground_sessions", count)
+                    .putLong("last_foreground_at_ms", System.currentTimeMillis()).commit();
+            Log.i(TAG, "foreground_session count=" + count);
+        }
+    }
+
+    @Override public void onActivityResumed(Activity activity) {
+        int count = state.getInt("foreground_resumes", 0) + 1;
+        if (state.edit()
+                .putInt("foreground_resumes", count)
+                .putString("last_resumed_activity", activity.getClass().getName())
+                .putLong("last_resumed_at_ms", System.currentTimeMillis())
+                .commit()) {
+            Log.i(TAG, "foreground_resumed count=" + count +
+                    " activity=" + activity.getClass().getSimpleName());
+        } else {
+            Log.w(TAG, "foreground_resume_persist_failed");
+        }
+    }
+
+    @Override public void onActivityStopped(Activity activity) {
+        if (startedActivities == 0 || --startedActivities != 0) return;
+        int count = state.getInt("background_transitions", 0) + 1;
+        state.edit().putInt("background_transitions", count)
+                .putLong("last_background_at_ms", System.currentTimeMillis()).commit();
+        Log.i(TAG, "background_transition count=" + count);
+    }
+
+    @Override public void onActivityCreated(Activity activity, Bundle state) { }
+    @Override public void onActivityPaused(Activity activity) { }
+    @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
+    @Override public void onActivityDestroyed(Activity activity) { }
+}
