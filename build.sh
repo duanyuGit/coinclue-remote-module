@@ -9,7 +9,7 @@ build_dir="$module_dir/build"
 dist_dir="$module_dir/dist"
 artifact="$dist_dir/coinclue-remote-1.0.0.apk"
 
-for tool in "$build_tools/aapt2" "$build_tools/d8"; do
+for tool in "$build_tools/aapt2" "$build_tools/d8" "$build_tools/dexdump"; do
     if [ ! -x "$tool" ]; then
         printf 'Missing Android build tool: %s\n' "$tool" >&2
         exit 1
@@ -24,8 +24,18 @@ mkdir -p "$build_dir/classes" "$build_dir/dex" "$dist_dir"
 javac -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
     -d "$build_dir/classes" \
     "$module_dir/src/main/java/com/coinclue/remote/CoinClueModule.java"
+jar cf "$build_dir/classes.jar" -C "$build_dir/classes" .
 "$build_tools/d8" --min-api 26 --lib "$android_jar" --output "$build_dir/dex" \
-    "$build_dir/classes/com/coinclue/remote/CoinClueModule.class"
+    "$build_dir/classes.jar"
+"$build_tools/dexdump" -f "$build_dir/dex/classes.dex" > "$build_dir/dex-classes.txt"
+for descriptor in \
+    'Lcom/coinclue/remote/CoinClueModule;' \
+    'Lcom/coinclue/remote/CoinClueModule$1;'; do
+    if ! grep -Fq "Class descriptor  : '$descriptor'" "$build_dir/dex-classes.txt"; then
+        printf 'Missing compiled DEX class: %s\n' "$descriptor" >&2
+        exit 1
+    fi
+done
 touch -t 198001010000 "$build_dir/dex/classes.dex"
 "$build_tools/aapt2" link -I "$android_jar" \
     --manifest "$module_dir/src/main/AndroidManifest.xml" \
