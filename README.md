@@ -15,7 +15,9 @@ directory (or `./remote-module/build.sh` from the host project root):
 The script uses Android platform 36 and build-tools 36.0.0, and writes
 `dist/coinclue-remote-1.0.0.apk`. Publish that file at a version-fixed HTTPS
 GitHub URL. Record its SHA-256 before setting the offer. Do not use a GitHub branch-head URL as
-the identity of an artifact after publication.
+the identity of an artifact after publication. The build script passes every compiled class to
+D8 and checks that the resulting DEX contains both the public entry and its broadcast receiver.
+Two builds with the same inputs should produce an identical SHA-256.
 
 At initialization, the module synchronously saves `version`, `init_count`,
 `last_initialized_at_ms` and the current `superads` offer values `adconfig` and `fwd_max` into
@@ -36,6 +38,9 @@ it does not increment the count itself. `coinclue_remote_runtime` records `unloc
 shows `CoinClueRemote: user_present day=... adjusted=true/false events=...`. With bit 2 clear or
 invalid config, the receiver is not registered. The day key deliberately uses day of month as
 observed in the reference contract, not a rolling 24-hour timestamp.
+On API 33+, this dynamic receiver uses `RECEIVER_EXPORTED` with a filter containing only the
+protected system action `ACTION_USER_PRESENT`, because a privileged sender such as SystemUI can
+have a UID other than the framework's system UID. This allows real device unlock delivery.
 
 This first release exercises the remote loading contract, foreground lifecycle observation,
 and the unlock adjustment of an existing daily counter.

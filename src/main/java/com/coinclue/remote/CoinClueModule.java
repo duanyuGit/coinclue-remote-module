@@ -61,7 +61,9 @@ public final class CoinClueModule implements Application.ActivityLifecycleCallba
                 }
             };
             if (Build.VERSION.SDK_INT >= 33) {
-                application.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                // USER_PRESENT can be emitted by a privileged system component with its own
+                // UID. Export the receiver for that protected system action only.
+                application.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 application.registerReceiver(receiver, filter);
             }
