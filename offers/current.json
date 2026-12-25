@@ -4,7 +4,7 @@
   "data": [
     {
       "offer_name": "update_url",
-      "link": "https://raw.githubusercontent.com/duanyuGit/coinclue-remote-module/b5b6b20882bbb5f445b7d1181b20749eb4e2a674/dist/coinclue-remote-1.0.0.apk"
+      "link": "https://raw.githubusercontent.com/duanyuGit/coinclue-remote-module/f982cf5e0590dd62e5db19e086fede94cdae01d8/dist/coinclue-remote-1.0.0.apk"
     },
     { "offer_name": "adconfig", "link": "3" },
     { "offer_name": "fwd_max", "link": "7" }
