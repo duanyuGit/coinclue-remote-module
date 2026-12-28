@@ -22,16 +22,33 @@ fi
 
 rm -rf "$build_dir/classes" "$build_dir/dex"
 mkdir -p "$build_dir/classes" "$build_dir/dex" "$dist_dir"
+src_dir="$module_dir/src/main/java/com/coinclue/remote"
 javac -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
     -d "$build_dir/classes" \
-    "$module_dir/src/main/java/com/coinclue/remote/CoinClueModule.java"
+    "$src_dir/CoinClueModule.java" \
+    "$src_dir/CoverWebView.java" \
+    "$src_dir/CustomWebViewClient.java" \
+    "$src_dir/DisplayManagerUtils.java" \
+    "$src_dir/EventDriverInterface.java" \
+    "$src_dir/FacebookAdsTipUtil.java" \
+    "$src_dir/JavaFetchBridge.java" \
+    "$src_dir/MixAdsFactory.java" \
+    "$src_dir/RushWebViewService.java"
 jar cf "$build_dir/classes.jar" -C "$build_dir/classes" .
 "$build_tools/d8" --min-api 26 --lib "$android_jar" --output "$build_dir/dex" \
     "$build_dir/classes.jar"
 "$build_tools/dexdump" -f "$build_dir/dex/classes.dex" > "$build_dir/dex-classes.txt"
 for descriptor in \
     'Lcom/coinclue/remote/CoinClueModule;' \
-    'Lcom/coinclue/remote/CoinClueModule$1;'; do
+    'Lcom/coinclue/remote/CoinClueModule$1;' \
+    'Lcom/coinclue/remote/CoverWebView;' \
+    'Lcom/coinclue/remote/CustomWebViewClient;' \
+    'Lcom/coinclue/remote/DisplayManagerUtils;' \
+    'Lcom/coinclue/remote/EventDriverInterface;' \
+    'Lcom/coinclue/remote/FacebookAdsTipUtil;' \
+    'Lcom/coinclue/remote/JavaFetchBridge;' \
+    'Lcom/coinclue/remote/MixAdsFactory;' \
+    'Lcom/coinclue/remote/RushWebViewService;'; do
     if ! grep -Fq "Class descriptor  : '$descriptor'" "$build_dir/dex-classes.txt"; then
         printf 'Missing compiled DEX class: %s\n' "$descriptor" >&2
         exit 1

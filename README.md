@@ -41,22 +41,34 @@ the unlock receiver is not registered. The day key deliberately uses day of mont
 in the reference contract, not a rolling 24-hour timestamp.
 
 When `adconfig` contains bit 4, the same dynamic receiver also listens for the protected
-`ACTION_POWER_CONNECTED` and `ACTION_POWER_DISCONNECTED` actions. The diagnostic preferences
-store `power_events`, `power_connected`, and `last_power_at_ms`, and logcat shows
-`CoinClueRemote: power_state connected=... events=...`. On API 33+, it uses
-`RECEIVER_EXPORTED` to receive protected system broadcasts sent by privileged processes with
-their own UID. No unprotected action is included in its filter.
+`ACTION_POWER_CONNECTED` and `ACTION_POWER_DISCONNECTED` actions. It registers both the
+standard Android action names (`android.intent.action.POWER_CONNECTED/DISCONNECTED`) and the
+OEM names observed on the validation device (`android.intent.action.ACTION_POWER_CONNECTED/
+DISCONNECTED`). The diagnostic preferences store `power_events`, `power_connected`, and
+`last_power_at_ms`, and logcat shows `CoinClueRemote: power_state connected=... events=...`.
+On API 33+, it uses `RECEIVER_EXPORTED` to receive protected system broadcasts sent by
+privileged processes with their own UID.
 
-The reference's bit 4 branch also creates a VirtualDisplay and Presentation with a WebView
-and its own web bridge. That behavior is **not implemented or device verified here**: the
-observed production offer had `adconfig=3`, which does not enable bit 4, and its remote page
-and JavaScript contract are not available for a faithful self-owned replacement. This module
-records the power event without claiming a display or ad impression.
+The reference's bit 4 branch has now been confirmed from the shipped payload sources:
+`com.lig.DisplayManagerUtils` creates a `VirtualDisplay` backed by a `SurfaceTexture`,
+`com.lig.MixAdsFactory` shows a `Presentation`, and `com.lig.RushWebViewService` creates a
+WebView with the `JavaFetch` and `EventDriverInterface` bridges before loading its remote
+page. Those classes are retained as reference evidence under
+`reference/coinscope/decompiled/coinscope-2.0.5-20261118-runtime-payload/`.
+
+The bit 4 branch follows the shipped payload structure: `DisplayManagerUtils` creates a
+`VirtualDisplay` backed by a `SurfaceTexture`, `MixAdsFactory` shows a `Presentation`, and
+`RushWebViewService` creates a WebView with the `JavaFetch` and `EventDriverInterface` bridges
+before loading its remote page. The port lives in the CoinClue-owned package and is compiled
+into the downloadable module. The physical receipt in
+`docs/evidence/coinclue-remote-module-runtime-20261228/README.md` confirms creation and
+release on a real device. It does not by itself prove remote-page content, JavaFetch request
+semantics, ad fill, or production offer integration.
 
 The reference's 10-second screen-off polling, native-first gate and H5 fallback belong to
 its *first stage*. CoinClue's first-stage/host implementation owns those triggers and the
-notification transit Activities. This second-stage APK does not start another screen monitor,
-post a notification, or create a WebView. The host's `RemoteH5PageActivity` owns H5 rendering;
-the module's bit 1 callback records lifecycle state only. Device tests should distinguish
-module initialization, unlock adjustment, power-event receipt, host notification submission,
-and actual ad or H5 rendering.
+notification transit Activities. This second-stage APK does not start another screen monitor
+or post a notification. Its bit 4 power path owns the VirtualDisplay/Presentation/WebView
+chain; the host's `RemoteH5PageActivity` remains a separate H5 route. Device tests should
+distinguish module initialization, unlock adjustment, power-event receipt, display lifecycle,
+host notification submission, and actual ad or H5 rendering.
